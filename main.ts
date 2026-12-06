@@ -31,6 +31,12 @@ if (!/my (machine|code|branch|environment)|not my/i.test(entry)) {
   throw new Error("Entry must dodge blame in the first person.");
 }
 
+// The dodge must blame somewhere else, not the code itself: require an
+// environment the bug can be exiled to.
+if (!/(production|environment|machine|server|network)/i.test(entry)) {
+  throw new Error("Entry must blame an environment, not the code.");
+}
+
 const outPath = process.env.OUTPUT_PATH ?? "/output/entry.txt";
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, entry, "utf8");
