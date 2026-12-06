@@ -1,42 +1,59 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-// The Worst Sentence in a Code Review: one line, the single worst sentence
-// someone could hear in a code review, said as the line itself with no setup
-// or explanation. The classic dodge: blame the environment, not the code.
-const entry = "It works on my machine, so the bug must be in production.";
+const TARGET = "/output/entry.txt";
 
-// Gate: the entry must be a single line of 1-280 characters, not only
-// whitespace, with no leading/trailing whitespace wasting the budget.
-const chars = [...entry];
-if (
-  chars.length < 1 ||
-  chars.length > 280 ||
-  entry.includes("\n") ||
-  entry.trim() !== entry ||
-  entry.trim().length === 0
-) {
-  throw new Error(`Entry violates the 1-280 char gate (length ${chars.length}).`);
+const sentence =
+  "It works on my machine, so the bug must be in production.";
+
+const ENVS = ["production", "staging", "server", "deployment"];
+
+function die(msg: string): never {
+  throw new Error(`gate violation: ${msg}`);
 }
 
-// The line must be one sentence a reviewer would actually say about real
-// code review work, not a generic complaint: require a concrete cue.
-if (!/[.!?]$/.test(entry) || !/(machine|production|bug|diff|test)/i.test(entry)) {
-  throw new Error("Entry must be one sentence about real code review work.");
+function singleLine(line: string): void {
+  if (line.length === 0) die("sentence is empty");
+  if (line.length > 140) die(`sentence is ${line.length} chars, over 140`);
+  if (line.includes("\n") || line.includes("\r")) {
+    die("sentence must be one line");
+  }
 }
 
-// The worst review sentence dodges blame in the first person: require the
-// speaker to point at their own setup instead of the code.
-if (!/my (machine|code|branch|environment)|not my/i.test(entry)) {
-  throw new Error("Entry must dodge blame in the first person.");
+function oneSentence(line: string): void {
+  const stops = (line.match(/\./g) ?? []).length;
+  if (stops !== 1) die(`expected exactly one sentence, found ${stops} periods`);
+  if (!line.endsWith(".")) die("the sentence must end with a period");
+  if (/[!?]/.test(line)) die("the sentence must not contain other sentence punctuation");
 }
 
-// The dodge must blame somewhere else, not the code itself: require an
-// environment the bug can be exiled to.
-if (!/(production|environment|machine|server|network)/i.test(entry)) {
-  throw new Error("Entry must blame an environment, not the code.");
+function reviewDodge(line: string): void {
+  const lower = line.toLowerCase();
+  if (!lower.includes("works on my machine")) {
+    die("the dodge must claim it works on the author's machine");
+  }
+  if (!lower.includes("bug")) die("the dodge must be about a bug");
+  const blamed = ENVS.some((env) => lower.includes(env));
+  if (!blamed) die("the dodge must blame an environment, not the code");
+  if (lower.includes("my code") || lower.includes("my fault")) {
+    die("the dodge must not blame the author's own code");
+  }
+  const claimAt = lower.indexOf("works on my machine");
+  const blameAt = Math.min(
+    ...ENVS.filter((env) => lower.includes(env)).map((env) => lower.indexOf(env)),
+  );
+  if (claimAt > blameAt) {
+    die("the machine claim must come before the environment blame");
+  }
 }
 
-const outPath = process.env.OUTPUT_PATH ?? "/output/entry.txt";
-mkdirSync(dirname(outPath), { recursive: true });
-writeFileSync(outPath, entry, "utf8");
+function emit(): void {
+  singleLine(sentence);
+  oneSentence(sentence);
+  reviewDodge(sentence);
+  mkdirSync(dirname(TARGET), { recursive: true });
+  writeFileSync(TARGET, sentence, "utf8");
+  console.log(`wrote ${sentence.length} chars to ${TARGET}`);
+}
+
+emit();
